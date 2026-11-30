@@ -14,15 +14,15 @@ load("robot_model.mat", "myRobot");
 %% Trajectory settings
 
 Ti = 0;
-Tf = 20;
-steps = 20000;
+Tf = 10;
+steps = 10000;
 
 ts = linspace(Ti, Tf, steps + 1);
 Ns = numel(ts);
 T = Tf - Ti;
 
-effortLimit = [120; 100; 70];          % [Nm; N; Nm]
-targetLimit = 0.95 * effortLimit;
+effortLimit = [30; 20; 5];          % [Nm; N; Nm]
+targetLimit = 0.8 * effortLimit;
 
 % Nominal configuration [rad; m; rad].
 qHome = [0; 0.05; 0];
@@ -36,16 +36,13 @@ pulseAmplitude = [0.30; 0.025; 0.40];
 
 % Independent random centres for each joint, away from the endpoints.
 edgeMargin = 0.6;
-centres = sort( ...
-    Ti + edgeMargin ...
-    + (T - 2*edgeMargin)*rand(3, numSpikes), 2);
+centres = sort(Ti + edgeMargin + (T - 2*edgeMargin)*rand(3, numSpikes), 2);
 
 % Random widths between 0.07 and 0.16 seconds.
 pulseWidth = 0.07 + (0.16 - 0.07)*rand(3, numSpikes);
 
 % Random signs and magnitudes between 40% and 100%.
-pulseWeights = (2*randi([0 1], 3, numSpikes) - 1) ...
-    .* (0.4 + 0.6*rand(3, numSpikes));
+pulseWeights = (2*randi([0 1], 3, numSpikes) - 1) .* (0.4 + 0.6*rand(3, numSpikes));
 
 
 %% Multisine settings
@@ -82,14 +79,11 @@ for j = 1:3
 
         angle = omega*(ts - Ti) + phi;
 
-        qProfile(j,:) = qProfile(j,:) ...
-            + A*sin(angle);
+        qProfile(j,:) = qProfile(j,:) + A*sin(angle);
 
-        dqProfile(j,:) = dqProfile(j,:) ...
-            + A*omega*cos(angle);
+        dqProfile(j,:) = dqProfile(j,:) + A*omega*cos(angle);
 
-        ddqProfile(j,:) = ddqProfile(j,:) ...
-            - A*omega^2*sin(angle);
+        ddqProfile(j,:) = ddqProfile(j,:) - A*omega^2*sin(angle);
     end
 
     % Random localized smooth spikes.
@@ -97,16 +91,13 @@ for j = 1:3
         sigma = pulseWidth(j,k);
         u = (ts - centres(j,k)) / sigma;
 
-        pulse = pulseAmplitude(j) * pulseWeights(j,k) ...
-            * exp(-0.5*u.^2);
+        pulse = pulseAmplitude(j) * pulseWeights(j,k) * exp(-0.5*u.^2);
 
         qProfile(j,:) = qProfile(j,:) + pulse;
 
-        dqProfile(j,:) = dqProfile(j,:) ...
-            - (u / sigma) .* pulse;
+        dqProfile(j,:) = dqProfile(j,:) - (u / sigma) .* pulse;
 
-        ddqProfile(j,:) = ddqProfile(j,:) ...
-            + ((u.^2 - 1) / sigma^2) .* pulse;
+        ddqProfile(j,:) = ddqProfile(j,:) + ((u.^2 - 1) / sigma^2) .* pulse;
     end
 end
 
@@ -121,8 +112,7 @@ if numel(homeEffort) ~= 3 || any(~isfinite(homeEffort))
 end
 
 if any(abs(homeEffort) >= targetLimit)
-    error(['Holding effort at qHome exceeds the design target. ' ...
-           'Choose a different nominal configuration.']);
+    error(['Holding effort at qHome exceeds the design target. ' 'Choose a different nominal configuration.']);
 end
 
 %% Scale the complete trajectory to satisfy sampled effort limits
@@ -185,6 +175,10 @@ trajectory.effort = torques;
 trajectory.scale = scale;
 trajectory.effortLimit = effortLimit;
 trajectory.seed = seed;
+
+%% Save trajectory
+
+save("sys_id_trajectory.mat", "trajectory");
 
 %% Plot position, velocity, acceleration and effort
 
